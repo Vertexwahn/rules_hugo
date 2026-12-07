@@ -1,11 +1,8 @@
 # `rules_hugo`
 
-This repository vendors `stackb/rules_hugo` at commit
+This repository vendors [`stackb/rules_hugo`](https://github.com/stackb/rules_hugo) at commit
 `294a8ec626a394011d35397108c930be631ab9fa`, with Bzlmod support and Bazel 9
 compatibility changes.
-
-[![Build Status](https://api.cirrus-ci.com/github/stackb/rules_hugo.svg)](https://cirrus-ci.com/github/stackb/rules_hugo)
-
 
 <table><tr>
 <td><img src="https://raw.githubusercontent.com/bazelbuild/bazel-blog/master/images/bazel-icon.svg" height="120"/></td>
@@ -17,141 +14,98 @@ compatibility changes.
 
 [Bazel](https://bazel.build) rules for building static websites with [Hugo](https://gohugo.io).
 
-## Repository Rules
+## Module Extension
 
 |               Name   |  Description |
 | -------------------: | :----------- |
-| [hugo_repository](#hugo_repository) | Load hugo dependency for this repo. |
-| [github_hugo_theme](#github_hugo_theme) | Load a hugo theme from github. |
+| [hugo](#usage) | Download the Hugo binary (`hugo.download`) and Dart Sass (`hugo.dart_sass`). |
 
 ## Build Rules
 
 |               Name   |  Description |
 | -------------------: | :----------- |
-| [hugo_site](#hugo_site) | Declare a hugo site. |
-| [hugo_theme](#hugo_theme) | Declare a hugo theme. |
+| [hugo_site](#declare-a-hugo_site) | Declare a hugo site. |
+| [hugo_theme](#declare-a-hugo_site) | Declare a hugo theme. |
+| [hugo_serve](#previewing-the-site) | Run a local development server. |
 
 ## Usage
-
-### Using Bzlmod
 
 Add the module and the Hugo binary repository to your `MODULE.bazel`:
 
 ```python
-bazel_dep(name = "rules_hugo", version = "0.1.0")
+bazel_dep(name = "rules_hugo", version = "0.2.0")
 
 hugo = use_extension("@rules_hugo//hugo:extensions.bzl", "hugo")
 hugo.download(
-    extended = True,
-    sha256 = "c41672a0725d307758a132bc94a962e59760eb33f9ba08c991b81f9881d6fa7d",
-    sha256_darwin = "d48dfd5adab308f941e83e48c5ba925747cf383395972278942cf526ad27cf38",
-    sha256_windows = "396b4c8326dc2dd61c2618f825042781c5ea43e1ac1375a2204a9fde4e98b84c",
-    version = "0.169.0",
+    sha256_values = {
+        "hugo_darwin_universal": "0f3ac1f1ed8d12480947a76e55491d454ec3985a744864d0e9ba11b9b7da934d",
+        "hugo_linux_amd64": "00e1b0726d687284446337c5308d53a83e64758825a43248086a121124cf13a1",
+        "hugo_linux_arm64": "6cb6c15ee8580429345f576ccb2325524a60bddf9559cbb5c8455d5b2f9d8714",
+        "hugo_windows_amd64": "88ca38ed170d6de4cf011140e080434b9f1904ff41746eb2c536a39c1790f2d6",
+        "hugo_windows_arm64": "4103f846da4e0deb5590c5c764a5736013689b3f83aa397f593d363db8d042a1",
+    },
+    version = "0.171.2",
 )
-use_repo(hugo, "hugo")
+hugo.dart_sass(
+    name = "dart_sass",
+    sha256_values = {
+        "dart_sass_linux_arm64": "1c7a587c81467e8f7551d71e5d62845b53270033c5cc3d36aa8fa07330a5d2a9",
+        "dart_sass_linux_x64": "32d2eb5b83cbc180fce9657ff3c57401a9006c59eccfe0bfdde0aa755a66d42f",
+        "dart_sass_macos_arm64": "95b1bbb13f0b38ba8aacefae45ef23f11271231d24fb57b1593c9e2adf65481c",
+        "dart_sass_macos_x64": "8822d1f3715d84126a6adfe7053559a64e69687bb6e1b5da0d7f854b0c6ba2fa",
+        "dart_sass_windows_arm64": "dbf45de59a696d6a741f8edf25ec5e55fb49c1db8b24e64a42dd72976337fa9c",
+        "dart_sass_windows_x64": "8c9f35ac5a82090b36df59d3f411fe4403ce04332dff5abbfc633c91b5e3fe13",
+    },
+    version = "1.108.2",
+)
+use_repo(hugo, "dart_sass", "hugo")
 ```
+
+The Hugo checksum keys are `<binary>_<os>_<arch>` (`hugo_extended_...` when
+`extended = True`, which Hugo 0.170+ no longer needs); the Dart Sass keys are
+`dart_sass_<linux|macos|windows>_<x64|arm64>`. Only the host platform's entry is
+needed. OS and architecture are detected automatically.
+
+The rules are hermetic: Hugo and [Dart Sass](https://gohugo.io/functions/css/sass/#dart-sass)
+(required by Hugo 0.170+ for themes that compile SCSS) are both
+downloaded and checksum-verified by Bazel. `hugo_site` and `hugo_serve` put the
+fetched `sass` on the `PATH` themselves, so nothing needs to be installed on the host.
+Both rules use `@dart_sass//:files` by default; override it with the `dart_sass`
+attribute. `hugo_site` builds from a fresh copy of its declared inputs and keeps
+Hugo's cache in a temporary directory, so builds don't depend on stale outputs of
+earlier builds (e.g. deleted pages) or the host's `resources/_gen` or cache directories.
 
 Then load the rules from `@rules_hugo//hugo:rules.bzl` as shown below.
 
-### Add rules_hugo to your WORKSPACE and add a theme from github
+### Add a theme
+
+Themes can be checked into your repository or fetched with `http_archive` via
+`use_repo_rule` in `MODULE.bazel`:
 
 ```python
-# Update these to latest
-RULES_HUGO_COMMIT = "..."
-RULES_HUGO_SHA256 = "..."
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
-http_archive(
-    name = "build_stack_rules_hugo",
-    url = "https://github.com/stackb/rules_hugo/archive/%s.zip" % RULES_HUGO_COMMIT,
-    sha256 = RULES_HUGO_SHA256,
-    strip_prefix = "rules_hugo-%s" % RULES_HUGO_COMMIT
-)
-
-load("@build_stack_rules_hugo//hugo:rules.bzl", "hugo_repository", "github_hugo_theme")
-
-#
-# Load hugo binary itself
-#
-# Optionally, load a specific version of Hugo, with the 'version' argument
-hugo_repository(
-    name = "hugo",
-)
-
-#
-# This makes a filegroup target "@com_github_yihui_hugo_xmin//:files"
-# available to your build files
-#
-github_hugo_theme(
-    name = "com_github_yihui_hugo_xmin",
-    owner = "yihui",
-    repo = "hugo-xmin",
-    commit = "c14ca049d0dd60386264ea68c91d8495809cc4c6",
-)
-
-#
-# This creates a filegroup target from a released archive from GitHub
-# this is useful when a theme uses compiled / aggregated sources NOT found
-# in a source root.
-#
 http_archive(
     name = "com_github_thegeeklab_hugo_geekdoc",
     url = "https://github.com/thegeeklab/hugo-geekdoc/releases/download/v0.34.2/hugo-geekdoc.tar.gz",
     sha256 = "7fdd57f7d4450325a778629021c0fff5531dc8475de6c4ec70ab07e9484d400e",
-    build_file_content="""
+    build_file_content = """
 filegroup(
     name = "files",
     srcs = glob(["**"]),
-    visibility = ["//visibility:public"]
+    visibility = ["//visibility:public"],
 )
-    """
-)
-```
-
-### Declare a hugo_site with a GitHub repository theme in your BUILD file
-
-```python
-load("@build_stack_rules_hugo//hugo:rules.bzl", "hugo_site", "hugo_theme", "hugo_serve")
-
-# Declare a theme 'xmin'.  In this case the `name` and
-# `theme_name` are identical, so the `theme_name` could be omitted in this case.
-hugo_theme(
-    name = "xmin",
-    theme_name = "xmin",
-    srcs = [
-        "@com_github_yihui_hugo_xmin//:files",
-    ],
-)
-
-# Declare a site. Config file is required.
-my_site_name = "basic"
-
-hugo_site(
-    name = my_site_name,
-    config = "config.toml",
-    content = [
-        "_index.md",
-        "about.md",
-    ],
-    quiet = False,
-    theme = ":xmin",
-)
-
-# Run local development server
-hugo_serve(
-    name = "local_%s" % my_site_name,
-    dep = [":%s" % my_site_name],
-)
-
-# Tar it up
-pkg_tar(
-    name = "%s_tar" % my_site_name,
-    srcs = [":%s" % my_site_name],
+""",
 )
 ```
 
-### Declare a hugo_site with a GitHub released archive theme in your BUILD file
+Local changes to a fetched theme can be kept as patch files via the `patches`
+and `patch_strip` attributes of `http_archive` instead of editing a copy.
+
+### Declare a hugo_site
+
 ```python
-load("@build_stack_rules_hugo//hugo:rules.bzl", "hugo_site", "hugo_theme", "hugo_serve")
+load("@rules_hugo//hugo:rules.bzl", "hugo_serve", "hugo_site", "hugo_theme")
 
 hugo_theme(
     name = "hugo_theme_geekdoc",
@@ -160,6 +114,9 @@ hugo_theme(
         "@com_github_thegeeklab_hugo_geekdoc//:files",
     ],
 )
+
+# A theme that is part of the repository works the same way:
+# hugo_theme(name = "hugo_book", theme_name = "hugo-book", srcs = glob(["themes/hugo-book/**"]))
 
 # Note, here we are using the config_dir attribute to support multi-lingual configurations.
 hugo_site(
@@ -177,6 +134,10 @@ hugo_serve(
     dep = [":site_complex"],
 )
 ```
+
+`hugo_site` also accepts `config` (a single `hugo.toml`/`yaml`/`json` file),
+`archetypes`, `static`, `images`, `layouts`, `assets`, `i18n`, `base_url`,
+`build_drafts`, and `themes` (several themes, referenced from the Hugo config).
 
 ### Previewing the site
 
@@ -202,6 +163,18 @@ hugo_serve(
 `bazel run //path/to/site:serve` then watches changes and rebuilds the preview.
 The existing `dep` mode remains available for serving a staged site.
 
+If the themes are not checked into the site's `themes/` directory (e.g. they are
+fetched with `http_archive`), pass the `hugo_theme` targets via `themes`.
+`hugo_serve` stages them and points Hugo at them with `--themesDir`:
+
+```python
+hugo_serve(
+    name = "serve",
+    source_dir = "path/to/site",
+    themes = [":hugo_theme_geekdoc"],
+)
+```
+
 On Windows, `hugo_serve` generates a batch file instead of a Bash script, so
 `bazel run` can start it directly. It works with and without `--enable_runfiles`.
 
@@ -211,33 +184,42 @@ On Windows, `hugo_serve` generates a batch file instead of a Bash script, so
 The `hugo_site` target emits the output in the `bazel-bin` directory.
 
 ```sh
-$ bazel build :basic
+$ bazel build :site_complex
 [...]
-Target //:basic up-to-date:
-  bazel-bin/basic
+Target //:site_complex up-to-date:
+  bazel-bin/site_complex
 [...]
 ```
 ```sh
-$ tree bazel-bin/basic
-bazel-bin/basic
+$ tree bazel-bin/site_complex
+bazel-bin/site_complex
 ├── 404.html
 ├── about
 │   └── index.html
 [...]
 ```
 
-The `pkg_tar` target emits a `%{name}_tar.tar` file containing all the Hugo output files.
+To package the output, use `pkg_tar` from `rules_pkg`:
+
+```python
+load("@rules_pkg//pkg:tar.bzl", "pkg_tar")
+
+pkg_tar(
+    name = "site_complex_tar",
+    srcs = [":site_complex"],
+)
+```
 
 ```sh
-$ bazel build :basic_tar
+$ bazel build :site_complex_tar
 [...]
-Target //:basic up-to-date:
-  bazel-bin/basic_tar.tar
+Target //:site_complex_tar up-to-date:
+  bazel-bin/site_complex_tar.tar
 ```
 
 ## Releasing
 
-Pushing a version tag such as `0.1.0` runs the release workflow, builds the
+Pushing a version tag such as `0.2.0` runs the release workflow, builds the
 test targets, creates a GitHub Release, and then opens a draft pull request to
 the [Bazel Central Registry](https://github.com/bazelbuild/bazel-central-registry).
 The BCR presubmit configuration is in `.bcr/presubmit.yml`.
@@ -246,12 +228,6 @@ Configure the `BCR_PUBLISH_TOKEN` Actions secret with a classic GitHub personal
 access token that has `repo` and `workflow` permissions. The publish workflow uses
 the `Vertexwahn/bazel-central-registry` fork and can be rerun manually from Actions
 with the release tag if BCR publishing needs to be retried.
-
-The source of truth for these rules is
-[`Vertexwahn/Piper`](https://github.com/Vertexwahn/Piper), directory
-`devertexwahn/bazel/rules/rules_hugo`. This repository is a read-only mirror
-created with Copybara; changes must be made in Piper and synced with
-`copy.bara.sky`.
 
 ## End
 

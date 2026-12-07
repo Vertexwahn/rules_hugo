@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Module extension that sets up the Hugo binary repository."""
+"""Module extension that sets up the Hugo and Dart Sass binary repositories."""
 
+load("//hugo:internal/dart_sass_repository.bzl", "dart_sass_repository")
 load("//hugo:internal/hugo_repository.bzl", "hugo_repository")
 
 _download = tag_class(
     attrs = {
         "name": attr.string(default = "hugo"),
         "version": attr.string(mandatory = True),
-        "sha256": attr.string(),
-        "sha256_windows": attr.string(),
-        "sha256_darwin": attr.string(),
+        "sha256_values": attr.string_dict(),
         "extended": attr.bool(default = False),
         "os_arch": attr.string(),
+    },
+)
+
+_dart_sass = tag_class(
+    attrs = {
+        "name": attr.string(default = "dart_sass"),
+        "version": attr.string(mandatory = True),
+        "sha256_values": attr.string_dict(),
     },
 )
 
@@ -25,14 +32,24 @@ def _hugo_impl(module_ctx):
             hugo_repository(
                 name = tag.name,
                 version = tag.version,
-                sha256 = tag.sha256,
-                sha256_windows = tag.sha256_windows,
-                sha256_darwin = tag.sha256_darwin,
+                sha256_values = tag.sha256_values,
                 extended = tag.extended,
                 os_arch = tag.os_arch,
+            )
+        for tag in module.tags.dart_sass:
+            if tag.name in seen:
+                continue
+            seen[tag.name] = True
+            dart_sass_repository(
+                name = tag.name,
+                version = tag.version,
+                sha256_values = tag.sha256_values,
             )
 
 hugo = module_extension(
     implementation = _hugo_impl,
-    tag_classes = {"download": _download},
+    tag_classes = {
+        "download": _download,
+        "dart_sass": _dart_sass,
+    },
 )

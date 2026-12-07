@@ -1,4 +1,4 @@
-load("//hugo:rules.bzl", "hugo_theme")
+load("//hugo:rules.bzl", "hugo_serve", "hugo_theme")
 
 # Force the Hugo repository to be fetched on every platform. This verifies that
 # the module extension and the platform-specific download logic work.
@@ -11,4 +11,11 @@ hugo_theme(
     name = "test_theme",
     srcs = glob(["theme/**"]),
     theme_name = "test-theme",
+)
+
+# Building this verifies that hugo_serve stages themes for --themesDir.
+hugo_serve(
+    name = "serve_with_theme",
+    source_dir = "tests",
+    themes = [":test_theme"],
 )

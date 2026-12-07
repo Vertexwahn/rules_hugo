@@ -14,30 +14,34 @@ alias(
 )
 """
 
+def _platform(repository_ctx):
+    os_name = repository_ctx.os.name.lower()
+    arch = repository_ctx.os.arch.lower()
+    arch = "arm64" if arch in ("aarch64", "arm64") else "amd64"
+    if "windows" in os_name:
+        return "windows", arch
+    if "mac" in os_name or "darwin" in os_name:
+        # Hugo ships a single universal package for macOS.
+        return "darwin", "universal"
+    return "linux", arch
+
 def _hugo_repository_impl(repository_ctx):
     hugo = "hugo"
     if repository_ctx.attr.extended:
         hugo = "hugo_extended"
 
-    os_name = repository_ctx.os.name.lower()
-    if "windows" in os_name:
-        os_arch = repository_ctx.attr.os_arch or "windows-amd64"
-        archive_type = "zip"
-        sha256 = repository_ctx.attr.sha256_windows
-        build_file = HUGO_WINDOWS_BUILD_FILE
-    elif "mac" in os_name or "darwin" in os_name:
-        os_arch = repository_ctx.attr.os_arch or "darwin-universal"
-        archive_type = "pkg"
-        sha256 = repository_ctx.attr.sha256_darwin
-        build_file = HUGO_BUILD_FILE
-    else:
-        os_arch = repository_ctx.attr.os_arch or "Linux-64bit"
-        archive_type = "tar.gz"
-        sha256 = repository_ctx.attr.sha256
-        build_file = HUGO_BUILD_FILE
+    os_key, arch = _platform(repository_ctx)
+    os_arch = repository_ctx.attr.os_arch or "{}-{}".format(os_key, arch)
+    archive_type = {"windows": "zip", "darwin": "pkg", "linux": "tar.gz"}[os_key]
+    build_file = HUGO_WINDOWS_BUILD_FILE if os_key == "windows" else HUGO_BUILD_FILE
 
+    key = "{}_{}_{}".format(hugo, os_key, arch)
+    sha256 = repository_ctx.attr.sha256_values.get(key)
     if not sha256:
-        fail("A SHA-256 checksum must be provided for the current host platform")
+        fail("A SHA-256 checksum for '{}' must be provided in sha256_values (available: {})".format(
+            key,
+            sorted(repository_ctx.attr.sha256_values.keys()),
+        ))
 
     url = "https://github.com/gohugoio/hugo/releases/download/v{version}/{hugo}_{version}_{os_arch}.{archive_type}".format(
         hugo = hugo,
@@ -91,14 +95,10 @@ hugo_repository = repository_rule(
             default = "0.55.5",
             doc = "The hugo version to use",
         ),
-        "sha256": attr.string(
-            doc = "The SHA-256 checksum of the Linux/macOS archive.",
-        ),
-        "sha256_windows": attr.string(
-            doc = "The SHA-256 checksum of the Windows archive.",
-        ),
-        "sha256_darwin": attr.string(
-            doc = "The SHA-256 checksum of the macOS package.",
+        "sha256_values": attr.string_dict(
+            doc = "SHA-256 checksums keyed by `<binary>_<os>_<arch>`, e.g. `hugo_linux_amd64`, " +
+                  "`hugo_linux_arm64`, `hugo_darwin_universal`, `hugo_windows_amd64`, " +
+                  "`hugo_windows_arm64` (`hugo_extended_...` if `extended` is set).",
         ),
         "os_arch": attr.string(
             doc = "The os arch value. If empty, autodetect it",
