@@ -334,7 +334,8 @@ function exit_gracefully() {
 
 """
 _SERVE_SCRIPT_TEMPLATE = """{source_check}export PATH="$PWD/$(dirname {sass_bin}):$PATH"
-{hugo_bin} serve -s {source_dir} {args}"""
+{hugo_bin} serve -s {source_dir} {args} "$@"
+"""
 
 # Windows cannot execute the bash script, so a batch file is generated instead.
 # Hugo and Dart Sass are looked up in the runfiles tree and, when runfiles are
@@ -364,7 +365,7 @@ if not exist "%SASS%" (
   exit /b 1
 )
 for %%i in ("%SASS%") do set "PATH=%%~dpi;%PATH%"
-"%HUGO%" serve -s {source_dir} {args}
+"%HUGO%" serve -s {source_dir} {args} %*
 """
 
 _WINDOWS_SOURCE_CHECK = """if not defined BUILD_WORKSPACE_DIRECTORY (
