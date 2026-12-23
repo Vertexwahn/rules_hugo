@@ -1,8 +1,7 @@
 # `rules_hugo`
 
-This repository vendors [`stackb/rules_hugo`](https://github.com/stackb/rules_hugo) at commit
-`294a8ec626a394011d35397108c930be631ab9fa`, with Bzlmod support and Bazel 9
-compatibility changes.
+
+> **Note:** This is the actively maintained repository for `rules_hugo` and the official source for releases published to the [Bazel Central Registry (BCR)](https://bazel.build). It continues the work originally started in [`stackb/rules_hugo`](https://github.com/stackb/rules_hugo) (forked at commit `294a8ec626a394011d35397108c930be631ab9fa`), adding Bzlmod support, Dart Sass integration, and Bazel 9 compatibility.
 
 <table><tr>
 <td><img src="https://raw.githubusercontent.com/bazelbuild/bazel-blog/master/images/bazel-icon.svg" height="120"/></td>
