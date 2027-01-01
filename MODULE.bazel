@@ -10,13 +10,13 @@ bazel_dep(name = "platforms", version = "1.1.0")
 hugo = use_extension("//hugo:extensions.bzl", "hugo")
 hugo.download(
     sha256_values = {
-        "hugo_darwin_universal": "c822d34d40f5bb0c81e47aff7d720d12824a4df3245689312f50be4eb135103a",
-        "hugo_linux_amd64": "39c0e752107a8c38249cc44d5202c702b449a691619f977c4d011bec052c8d02",
-        "hugo_linux_arm64": "403364b52817f753c4e14915b3f847e6ec4ece5c8628b21b8801c0cf1f7c7048",
-        "hugo_windows_amd64": "21358ce6fb3f55c34d029aab1be4b25026438f5bf370a6edff2f1f7ee7165052",
-        "hugo_windows_arm64": "b2c7d6807c83230df2541a537fb4601d851723856b874249d6dfcb21cdfc4e12",
+        "hugo_darwin_universal": "9f8f04029d30596d1e19be57725083de20b1b8ad33fffe7e4bd451f9eabfb541",
+        "hugo_linux_amd64": "c3367adda12042c316a01adcb5da05ad2bc1780bc8d0edb75ee825123e66146d",
+        "hugo_linux_arm64": "73f768677d129de3e6409782d68126cc747f77ed9c4814eb3ab5dd8d499492ea",
+        "hugo_windows_amd64": "caada25233ec41c7638f8359d67b2b419f57893752975dedfc3753f4dbaaf9ed",
+        "hugo_windows_arm64": "a889bc64e2d860978904c75938b42dc4152e61dc9fb82f89afa6f7d8afe9ca86",
     },
-    version = "0.173.2",
+    version = "0.174.0",
 )
 hugo.dart_sass(
     sha256_values = {
